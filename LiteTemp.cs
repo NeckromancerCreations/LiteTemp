@@ -22,8 +22,8 @@ using Microsoft.Win32.SafeHandles;
 [assembly: AssemblyTitle("LiteTemp")]
 [assembly: AssemblyProduct("LiteTemp")]
 [assembly: AssemblyDescription("Lightweight CPU, GPU and drive temperature monitor")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace LiteTemp
 {
@@ -115,6 +115,8 @@ namespace LiteTemp
         Mutex _pciMutex;
         float _intelTjMax = 100;
         public string Problem;
+        public bool DriverMissing;
+        public bool DriverFailed { get { return _pio != null && !_pio.Loaded; } }
 
         const uint THM_TCON_CUR_TMP = 0x00059800;
         const uint M70H_CCD1 = 0x00059954;
@@ -150,6 +152,7 @@ namespace LiteTemp
             if (!PawnIo.IsInstalled())
             {
                 Problem = "PawnIO driver not installed";
+                DriverMissing = true;
                 return;
             }
 
@@ -246,7 +249,7 @@ namespace LiteTemp
             return rd;
         }
 
-        public void Dispose() { if (_pio != null) _pio.Dispose(); }
+        public void Dispose() { if (_pio != null) _pio.Dispose(); if (_pciMutex != null) _pciMutex.Close(); }
     }
 
     // ------------------------------------------------------------------ NVIDIA (NVML)
@@ -470,7 +473,9 @@ namespace LiteTemp
         static readonly Color Hot = Color.FromArgb(255, 60, 60);
         static readonly Color Dim = Color.FromArgb(130, 140, 130);
 
-        readonly CpuReader _cpu;
+        CpuReader _cpu;
+        readonly Button _pawnButton = new Button();
+        DateTime _lastCpuRetry = DateTime.MinValue;
         readonly GpuReader _gpu;
         readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer();
         readonly Font _labelFont = new Font("Segoe UI", 9f, FontStyle.Bold);
@@ -513,6 +518,18 @@ namespace LiteTemp
             _gpu = new GpuReader();
             _showDrives = Settings.Get("ShowDrives", 1) == 1;
             if (_showDrives) _disks = new DiskReader();
+
+            _pawnButton.Text = "Install PawnIO for CPU temp";
+            _pawnButton.FlatStyle = FlatStyle.Flat;
+            _pawnButton.FlatAppearance.BorderColor = Neon;
+            _pawnButton.ForeColor = Neon;
+            _pawnButton.BackColor = Bg;
+            _pawnButton.Font = _detailFont;
+            _pawnButton.Cursor = Cursors.Hand;
+            _pawnButton.TabStop = false;
+            _pawnButton.Visible = false;
+            _pawnButton.Click += delegate { InstallPawnIo(); };
+            Controls.Add(_pawnButton);
 
             ContextMenuStrip menu = new ContextMenuStrip();
             _miTop = new ToolStripMenuItem("Always on top", null, delegate { TopMost = !TopMost; _miTop.Checked = TopMost; Settings.Set("TopMost", TopMost ? 1 : 0); }) { Checked = TopMost };
@@ -578,6 +595,13 @@ namespace LiteTemp
 
         void Poll()
         {
+            // Pick up the driver as soon as it is installed, without a restart of LiteTemp.
+            if ((_cpu.DriverMissing || _cpu.DriverFailed) && (DateTime.UtcNow - _lastCpuRetry).TotalSeconds >= 3)
+            {
+                _lastCpuRetry = DateTime.UtcNow;
+                if (PawnIo.IsInstalled()) { _cpu.Dispose(); _cpu = new CpuReader(); }
+            }
+
             List<Reading> rows = new List<Reading>();
             Reading c = _cpu.Read();
             rows.Add(c);
@@ -588,6 +612,12 @@ namespace LiteTemp
 
             int h = Pad;
             foreach (Reading r in _rows) h += RowH + (r.Detail != null ? DetailH : 0);
+            _pawnButton.Visible = _cpu.DriverMissing;
+            if (_cpu.DriverMissing)
+            {
+                _pawnButton.SetBounds(Pad, Pad + RowH - Sc(4), W - Pad * 2, Sc(26));
+                h += PawnH;
+            }
             if (_driveRows.Count > 0) h += DriveHeaderH + _driveRows.Count * DriveRowH;
             h += Pad - Sc(4);
             if (ClientSize.Width != W || ClientSize.Height != h) ClientSize = new Size(W, h);
@@ -650,6 +680,7 @@ namespace LiteTemp
                     TextRenderer.DrawText(g, v, _valueFont, new Point(W - Pad - sz.Width + Sc(6), y + Sc(2)), ColorFor(r.Value));
                 }
                 y += RowH;
+                if (r == _rows[0] && _cpu.DriverMissing) y += PawnH;
                 if (r.Detail != null)
                 {
                     TextRenderer.DrawText(g, r.Detail, _detailFont, new Point(Pad, y - Sc(6)), Dim);
@@ -675,6 +706,28 @@ namespace LiteTemp
                     y += DriveRowH;
                 }
             }
+        }
+
+        int PawnH { get { return Sc(28); } }
+
+        // winget in a visible window so the user sees progress and any prompts; website if winget is absent.
+        void InstallPawnIo()
+        {
+            try
+            {
+                using (Process p = Process.Start(new ProcessStartInfo("where.exe", "winget") { CreateNoWindow = true, UseShellExecute = false }))
+                {
+                    p.WaitForExit(10000);
+                    if (p.HasExited && p.ExitCode == 0)
+                    {
+                        Process.Start("cmd.exe", "/k winget install -e --id namazso.PawnIO");
+                        return;
+                    }
+                }
+            }
+            catch { }
+            try { Process.Start("explorer.exe", "https://pawnio.eu/"); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "LiteTemp"); }
         }
 
         int DriveHeaderH { get { return Sc(22); } }
