@@ -1,0 +1,26 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory out | Out-Null
+          & $csc /nologo /target:winexe /platform:x64 /out:out\LiteTemp.exe /win32manifest:app.manifest /win32icon:res\app.ico '/resource:res\AMDFamily17.bin,LiteTemp.AMDFamily17.bin' '/resource:res\IntelMSR.bin,LiteTemp.IntelMSR.bin' LiteTemp.cs Disks.cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $csc /nologo /target:winexe /out:out\LiteTemp-Setup-Check.exe '/resource:needs.txt,needs' SetupCheck.cs SetupCheckInfo.cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiteTemp
+          path: out/*.exe
+          if-no-files-found: error

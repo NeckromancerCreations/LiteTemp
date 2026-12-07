@@ -46,3 +46,16 @@ The `AMDFamily17` and `IntelMSR` modules and the register offsets come from [Lib
 ## License
 
 Mozilla Public License 2.0, see `LICENSE`. Copyright (c) 2026 NeckromancerCreations, with parts from LibreHardwareMonitor as credited above.
+
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+Signing is pending approval, so current downloads are unsigned.
+
+* Author, reviewer and approver: [NeckromancerCreations](https://github.com/NeckromancerCreations)
+* Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+## Uninstalling
+
+Turn off **Start with Windows** in the right click menu, close LiteTemp and delete the exe. If you installed PawnIO, remove it from Windows Settings under Installed apps.
