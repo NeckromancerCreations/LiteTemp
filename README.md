@@ -42,3 +42,7 @@ With the .NET Framework compiler that ships with Windows, from this folder:
 ## Credits
 
 The `AMDFamily17` and `IntelMSR` modules and the register offsets come from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL 2.0, see `LICENSE-LibreHardwareMonitor.txt`).
+
+## License
+
+Mozilla Public License 2.0, see `LICENSE`. Copyright (c) 2026 NeckromancerCreations, with parts from LibreHardwareMonitor as credited above.
