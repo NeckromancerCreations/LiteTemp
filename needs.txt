@@ -1,0 +1,1 @@
+PawnIO driver (CPU temperature)|reg:SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO|winget:namazso.PawnIO
